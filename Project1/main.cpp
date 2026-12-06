@@ -345,7 +345,9 @@ int main() {
     lib.loadUsers();
     lib.loadResources();
     lib.initDemo();
-    lib.loadRecords();         // 恢复借阅记录、系统时间，并校正库存
+    lib.loadRecords();         // 恢复借阅记录并校正库存
+    // 打开程序时，系统时间同步为设备当前时间（时间推进仅本次运行期间有效）
+    lib.setCurrentTime(std::time(nullptr));
     lib.loadReservations();    // 恢复预约队列
 
     int c;

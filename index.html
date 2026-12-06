@@ -169,7 +169,7 @@ footer {
 
 <header>
   <h1>📚 图书借阅管理系统 · 网页版</h1>
-  <span class="chip">系统时间（北京时间）：<span id="sys-date"></span></span>
+  <span class="chip">系统时间：<span id="sys-date"></span></span>
   <span class="spacer"></span>
   <span id="user-chip"></span>
   <button id="logout-btn" data-action="logout" style="display:none;background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.35)">退出登录</button>
@@ -327,11 +327,10 @@ function filteredResources() {
 }
 
 /* ---- 时间 ---- */
-/* 统一按北京时间（UTC+8）显示日期，不受浏览器所在时区影响 */
+/* 按打开页面的设备本地时间显示日期 */
 function fmtDate(ms) {
-  const d = new Date(ms + 8 * 3600 * 1000);
-  const p = n => String(n).padStart(2, '0');
-  return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate());
+  const d = new Date(ms), p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
 }
 
 function overdueDays(br) {
@@ -352,6 +351,14 @@ function autoExpireElec() {
     }
   }
   if (changed) persist();
+}
+
+/* 打开系统时，系统时间与设备当前时间保持一致；
+   时间推进仅本次打开期间有效，刷新/重新打开后重新同步设备时间 */
+function syncSystemTimeToDevice() {
+  db.currentTime = Date.now();
+  autoExpireElec();   // 同步后检查电子资源是否已到期
+  persist();
 }
 
 function advanceDays(days) {
@@ -885,7 +892,7 @@ function vFines() {
 
 function vTime() {
   return '<div class="card form-box"><h2>时间推进<small>模拟借期流逝，用于演示逾期/罚款（退出菜单请填0）</small></h2>' +
-    '<div class="hint" style="margin-bottom:14px">当前系统时间（北京时间）：<b>' + fmtDate(db.currentTime) + '</b></div>' +
+    '<div class="hint" style="margin-bottom:14px">当前系统时间：<b>' + fmtDate(db.currentTime) + '</b>（与打开设备的本地时间一致）</div>' +
     '<form data-form="time" class="btn-row">' +
     '<input name="days" type="number" placeholder="推进天数" style="max-width:140px" required>' +
     '<button class="primary" type="submit">推进</button></form></div>';
@@ -933,7 +940,7 @@ function vAbout() {
   const rules = [
     ['借阅数量', '学生 5 本 / 教师 10 本'],
     ['借期', '图书 30 天 / 杂志 14 天 / 电子资源 7 天（到期自动归还）'],
-    ['系统时间', '统一按北京时间（UTC+8）显示，可通过“时间推进”模拟日期流逝'],
+    ['系统时间', '与打开系统的设备本地时间一致；可推进日期用于演示，推进效果仅在本次打开期间有效'],
     ['罚金', '逾期天数 × 资源费率 × 身份系数；图书 0.1、杂志 0.5 元/天；学生 ×1.0、教师 ×0.5；单本上限 20 元'],
     ['冻结', '有未还逾期图书或未缴罚金时，禁止借阅/续借/预约'],
     ['续借', '最多 2 次；逾期或该资源已有预约时不可续借'],
@@ -1167,6 +1174,7 @@ $('#pwd-mask').addEventListener('click', e => { if (e.target === e.currentTarget
 
 /* ---------------- 启动 ---------------- */
 load();
+syncSystemTimeToDevice();   // 每次打开页面，系统时间同步为设备当前时间
 render();
 </script>
 </body>
