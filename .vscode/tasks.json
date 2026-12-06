@@ -1,0 +1,40 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "网页同步：启动服务器并打开本地页面",
+            "type": "shell",
+            "command": "node",
+            "args": [
+                "tools/dev-server.js",
+                "--open"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "clear": true
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "网页同步：手动刷新浏览器",
+            "type": "shell",
+            "command": "node",
+            "args": [
+                "tools/sync-once.js"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "clear": true
+            },
+            "problemMatcher": []
+        }
+    ]
+}

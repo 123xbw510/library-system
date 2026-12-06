@@ -24,3 +24,10 @@ Visual Studio 2022
 - `*.txt`：数据存储文件
 - `Project1.sln`：VS解决方案文件
 - `Project1_commented/`：带详细中文注释的参考版源码（独立目录，不影响 Project1 编译）
+
+网页开发同步
+- 运行 VS Code 任务「网页同步：启动服务器并打开本地页面」，或执行 `node tools/dev-server.js --open`
+- 保存代码自动刷新；所有页面共享 data/library-system-data.json，任一页面添加书目后其他页面自动同步
+- 也可访问 http://127.0.0.1:5500（与本地页面使用同一套共享数据）
+- 数据备份/迁移：管理员后台 → 数据管理，可导出/导入 JSON
+- 详细说明见 [网页同步说明.md](网页同步说明.md)

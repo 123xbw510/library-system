@@ -209,6 +209,22 @@ footer {
   </div>
 </div>
 
+<div class="mask" id="data-mask">
+  <div class="modal" style="width:min(720px,92vw)">
+    <h3 id="data-title">数据管理</h3>
+    <p id="data-msg"></p>
+    <input type="file" id="data-file" accept=".json,application/json" style="display:none">
+    <textarea id="data-text" spellcheck="false" style="width:100%;height:280px;font-family:Consolas,monospace;font-size:12px;line-height:1.5;border:1px solid #d9dde8;border-radius:8px;padding:10px;resize:vertical;white-space:pre-wrap;word-break:break-all"></textarea>
+    <div class="btn-row" style="justify-content:flex-end;margin-top:12px;flex-wrap:wrap">
+      <button type="button" id="data-pick" style="display:none">选择 JSON 文件</button>
+      <button type="button" id="data-cancel">关闭</button>
+      <button type="button" id="data-copy" style="display:none">复制</button>
+      <button type="button" id="data-download" class="primary" style="display:none">下载 JSON</button>
+      <button type="button" id="data-do-import" class="primary" style="display:none">确认导入</button>
+    </div>
+  </div>
+</div>
+
 <script>
 "use strict";
 /* ============================================================
@@ -232,22 +248,30 @@ const FINE_RATE = { book: 0.1, magazine: 0.5, electronic: 0.0 };
 const FINE_FACTOR = { student: 1.0, teacher: 0.5 };
 const TYPE_NAME = { book: '图书', magazine: '杂志', electronic: '电子资源' };
 
+/* 本地同步服务器：代码自动刷新 + 所有页面共享数据 */
+const SYNC_SERVER = 'http://127.0.0.1:5500';
+const CLIENT_ID = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+  ? crypto.randomUUID()
+  : 'client-' + Date.now() + '-' + Math.random().toString(16).slice(2);
+window.__libClientId = CLIENT_ID;
+
 let db = null;      // { currentTime, users, resources, records, reservations }
 let session = null; // 当前登录用户 ID（刷新后回到未登录，与 C++ 版一致）
 let view = 'resources';
 let adminAuthed = false; // 管理员后台是否已通过密码验证（仅本次页面会话有效，离开后台即失效）
 let resQuery = '';  // 资源列表的搜索关键词
 let resSort = 'default'; // 搜索结果的排序方式：default / mine / hot
+let usingServer = false; // 本次加载是否连接到了同步服务器的共享数据
 
 /* ---------------- 数据层（对应 Library 类） ---------------- */
 
-function seed() {
+function makeSeedDb() {
   const t = Date.now();
   const stu = (id, name, pwd, dept) =>
     ({ id, name, password: pwd, dept, borrowedCount: 0, maxBorrow: 5, frozen: false, locked: false, unpaidFine: 0, teacher: false });
   const tea = (id, name, pwd, dept) =>
     ({ id, name, password: pwd, dept, borrowedCount: 0, maxBorrow: 10, frozen: false, locked: false, unpaidFine: 0, teacher: true });
-  db = {
+  return {
     currentTime: t,
     users: [
       stu('S001000001', '张三', '123456', '计科1班'),
@@ -264,16 +288,139 @@ function seed() {
     records: [],
     reservations: [],
   };
+}
+
+function readLocalDb() {
+  try {
+    const s = localStorage.getItem(KEY);
+    return s ? JSON.parse(s) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function persistLocal() {
+  try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* ignore */ }
+}
+
+function seed() {
+  db = makeSeedDb();
   persist();
 }
 
-function load() {
-  const s = localStorage.getItem(KEY);
-  if (!s) { seed(); return; }
-  try { db = JSON.parse(s); } catch (e) { seed(); }
+/* 从同步服务器读取共享数据；reachable=false 表示服务器未启动 */
+async function fetchSharedDb() {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 900);
+  try {
+    const res = await fetch(SYNC_SERVER + '/__data', { cache: 'no-store', signal: ctrl.signal });
+    if (!res.ok) return { reachable: true, exists: false, data: null };
+    const payload = await res.json();
+    const exists = !!(payload && payload.exists && payload.data);
+    return { reachable: true, exists, data: exists ? payload.data : null };
+  } catch (e) {
+    return { reachable: false, exists: false, data: null };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
-function persist() { localStorage.setItem(KEY, JSON.stringify(db)); }
+/* 合并服务器数据与本地数据：服务器优先，本地独有的条目追加，避免丢失离线添加的书目 */
+function mergeByKey(primary, secondary, keyFn) {
+  const out = Array.isArray(primary) ? primary.slice() : [];
+  const seen = new Set(out.map(keyFn));
+  for (const item of (Array.isArray(secondary) ? secondary : [])) {
+    if (!item) continue;
+    const key = keyFn(item);
+    if (key == null || seen.has(key)) continue;
+    out.push(item);
+    seen.add(key);
+  }
+  return out;
+}
+
+function mergeDb(remote, local) {
+  if (!local || typeof local !== 'object') return remote;
+  return {
+    currentTime: (typeof remote.currentTime === 'number' && remote.currentTime) ||
+                 (typeof local.currentTime === 'number' && local.currentTime) || Date.now(),
+    users: mergeByKey(remote.users, local.users, u => u && u.id),
+    resources: mergeByKey(remote.resources, local.resources, r => r && String(r.id)),
+    records: mergeByKey(remote.records, local.records,
+      r => r && [r.userId, r.resourceId, r.borrowTime, r.type, r.dueTime].join('|')),
+    reservations: mergeByKey(remote.reservations, local.reservations,
+      x => x && (x.userId + '|' + x.resourceId)),
+  };
+}
+
+function mergeChanged(remote, merged) {
+  return merged.users.length !== remote.users.length ||
+         merged.resources.length !== remote.resources.length ||
+         merged.records.length !== remote.records.length ||
+         merged.reservations.length !== remote.reservations.length;
+}
+
+async function load() {
+  const local = readLocalDb();
+  const shared = await fetchSharedDb();
+
+  if (shared.reachable && shared.exists) {
+    usingServer = true;
+    const merged = mergeDb(shared.data, local);
+    // 共享数据里的系统时间落后于本机当前时间时，追平到当前时间
+    const now = Date.now();
+    const timeChanged = typeof merged.currentTime !== 'number' || merged.currentTime < now;
+    db = merged;
+    if (timeChanged) {
+      db.currentTime = now;
+      autoExpireElec();
+    }
+    persistLocal();
+    if (timeChanged || (local && mergeChanged(shared.data, db))) pushData();
+    return;
+  }
+
+  if (shared.reachable) {
+    // 服务器已启动但还没有共享数据：用本页数据初始化共享文件
+    usingServer = true;
+    db = local || makeSeedDb();
+    db.currentTime = Date.now();
+    autoExpireElec();
+    persistLocal();
+    await pushData();
+    return;
+  }
+
+  // 服务器未启动：退回本机 localStorage，保持可独立使用
+  usingServer = false;
+  db = local || makeSeedDb();
+  persistLocal();
+}
+
+let pushTimer = null;
+function scheduleServerPush() {
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(pushData, 250);
+}
+
+/* 把当前数据写入同步服务器的共享文件 */
+async function pushData() {
+  try {
+    const res = await fetch(SYNC_SERVER + '/__data', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ data: db, clientId: CLIENT_ID }),
+    });
+    if (res.ok) usingServer = true;
+  } catch (e) {
+    /* 服务器未启动时忽略，数据仍保存在 localStorage */
+  }
+}
+
+function persist() {
+  persistLocal();
+  scheduleServerPush();
+}
 
 /* ---- 查找 ---- */
 function findUser(id)  { return db.users.find(u => u.id === id) || null; }
@@ -359,6 +506,74 @@ function syncSystemTimeToDevice() {
   db.currentTime = Date.now();
   autoExpireElec();   // 同步后检查电子资源是否已到期
   persist();
+}
+
+/* ===== 本地文件（file://）下的 VS Code 同步 =====
+   通过轮询本地同步服务器发现文件变化后刷新页面；
+   只负责刷新，不改变浏览器存储，原有的 file:// 本地数据保持不变。
+   仅在 file:// 协议下启用；http://127.0.0.1:5500 页面使用服务器注入的 SSE。 */
+function setupFileSync() {
+  // 仅在本地文件且带 ?sync=1 时启用，普通打开不产生任何网络请求
+  if (typeof location === 'undefined' || location.protocol !== 'file:' ||
+      !location.search.includes('sync')) return;
+  let lastVersion = null;
+  let connected = false;
+  let badge = null;
+
+  function mountBadge() {
+    if (badge || !document.body) return;
+    badge = document.createElement('div');
+    badge.id = '__vscode-sync-badge';
+    badge.title = '点击立即刷新页面';
+    badge.textContent = '● 连接 VS Code 同步…';
+    badge.style.cssText = [
+      'position:fixed', 'right:14px', 'bottom:14px', 'z-index:2147483647',
+      'padding:7px 12px', 'border-radius:999px',
+      "font:12px/1.4 'Microsoft YaHei',sans-serif",
+      'color:#fff', 'background:#5a6270',
+      'box-shadow:0 4px 14px rgba(20,30,60,.3)',
+      'cursor:pointer', 'user-select:none', 'opacity:.92',
+      'transition:background .2s'
+    ].join(';');
+    badge.addEventListener('click', () => location.reload());
+    document.body.appendChild(badge);
+  }
+
+  function setBadge(text, color) {
+    mountBadge();
+    if (badge) {
+      badge.textContent = text;
+      badge.style.background = color;
+    }
+  }
+
+  function poll() {
+    fetch(SYNC_SERVER + '/__version?client=' + encodeURIComponent(CLIENT_ID), { cache: 'no-store' })
+      .then(res => res.ok ? res.json() : Promise.reject(new Error('HTTP ' + res.status)))
+      .then(info => {
+        connected = true;
+        setBadge('● VS Code 实时同步已连接 · 点击刷新', '#2e9e5b');
+        if (lastVersion === null) {
+          lastVersion = info.version;
+        } else if (info.version !== lastVersion) {
+          lastVersion = info.version;
+          // 自己刚写入的数据：当前页面已经是最新，不必刷新
+          if (!info.sender || info.sender !== CLIENT_ID) {
+            setBadge('● 检测到修改，正在刷新…', '#e08a2e');
+            location.reload();
+            return;
+          }
+        }
+        setTimeout(poll, 700);
+      })
+      .catch(() => {
+        if (connected) setBadge('● 同步连接断开，正在重连…', '#d64545');
+        connected = false;
+        setTimeout(poll, 2500);
+      });
+  }
+
+  poll();
 }
 
 function advanceDays(days) {
@@ -610,6 +825,96 @@ function confirmBox(title, msg, cb) {
 }
 function hideConfirm() { $('#confirm-mask').classList.remove('show'); confirmCb = null; }
 function hidePwdModal() { $('#pwd-mask').classList.remove('show'); }
+function hideDataModal() { $('#data-mask').classList.remove('show'); }
+
+/* 数据管理：导出当前浏览器中的数据为 JSON */
+function openDataExport() {
+  const ta = $('#data-text');
+  $('#data-title').textContent = '导出数据';
+  $('#data-msg').textContent = '复制下面的 JSON，或下载为文件；可在另一个页面用“导入数据”恢复。';
+  ta.readOnly = true;
+  ta.value = JSON.stringify(db, null, 2);
+  $('#data-pick').style.display = 'none';
+  $('#data-copy').style.display = '';
+  $('#data-download').style.display = '';
+  $('#data-do-import').style.display = 'none';
+  $('#data-mask').classList.add('show');
+  ta.focus();
+  ta.select();
+}
+
+/* 数据管理：从 JSON 导入数据（覆盖当前页面的数据） */
+function openDataImport() {
+  const ta = $('#data-text');
+  $('#data-title').textContent = '导入数据';
+  $('#data-msg').textContent = '粘贴从另一个页面导出的 JSON，或选择 JSON 文件。导入会覆盖当前页面的全部数据。';
+  ta.readOnly = false;
+  ta.value = '';
+  $('#data-pick').style.display = '';
+  $('#data-copy').style.display = 'none';
+  $('#data-download').style.display = 'none';
+  $('#data-do-import').style.display = '';
+  $('#data-mask').classList.add('show');
+  ta.focus();
+}
+
+function copyDataJson() {
+  const ta = $('#data-text');
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(ta.value)
+      .then(() => toast('已复制到剪贴板', 'ok'))
+      .catch(() => toast(ok ? '已复制到剪贴板' : '已选中文本，请按 Ctrl+C 复制', 'info'));
+  } else {
+    toast(ok ? '已复制到剪贴板' : '已选中文本，请按 Ctrl+C 复制', 'info');
+  }
+}
+
+function downloadDataJson() {
+  const text = $('#data-text').value;
+  const blob = new Blob([text], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'library-system-data-' + fmtDate(db.currentTime) + '.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  toast('已生成数据文件', 'ok');
+}
+
+function importDataFromText() {
+  const text = $('#data-text').value.trim();
+  if (!text) { toast('请先粘贴或选择 JSON 数据', 'err'); return; }
+  let obj;
+  try { obj = JSON.parse(text); } catch (e) { toast('JSON 格式错误', 'err'); return; }
+  if (!obj || !Array.isArray(obj.users) || !Array.isArray(obj.resources) ||
+      !Array.isArray(obj.records) || !Array.isArray(obj.reservations)) {
+    toast('数据格式不正确：需要 users/resources/records/reservations 数组', 'err');
+    return;
+  }
+  const badRes = obj.resources.some(r => !r || typeof r.id !== 'number' ||
+    typeof r.name !== 'string' || !['book', 'magazine', 'electronic'].includes(r.type));
+  if (badRes) { toast('资源数据格式不正确', 'err'); return; }
+
+  confirmBox('导入数据', '导入会覆盖当前页面的全部数据，确认继续？', () => {
+    const prev = db;
+    try {
+      db = obj;
+      syncSystemTimeToDevice();   // 系统时间同步为设备时间，并保存
+      hideDataModal();
+      view = 'resources';
+      toast('数据导入成功', 'ok');
+      render();
+    } catch (err) {
+      db = prev;
+      persist();
+      toast('导入失败：' + err.message, 'err');
+    }
+  });
+}
 
 function esc(s) {
   return String(s).replace(/[&<>"']/g, c =>
@@ -801,7 +1106,7 @@ function vAdmin() {
       '<div class="field"><label>管理员密码</label><input name="pwd" type="password" required></div>' +
       '<button class="primary" type="submit">进入后台</button></form></div>';
   }
-  return vAdminUsers() + vAdminStats() + vAdminAddRes() +
+  return vAdminUsers() + vAdminStats() + vAdminData() + vAdminAddRes() +
     '<div class="card"><div class="btn-row"><button data-action="admin-exit">退出后台</button></div></div>';
 }
 
@@ -834,6 +1139,16 @@ function vAdminStats() {
   }).join('') || '<tr><td colspan="6" class="empty">（暂无资源）</td></tr>';
   return '<div class="card"><h2>图书借阅统计与上下架<small>借阅次数=历史总借阅热度；下架后用户列表/搜索不可见，且不能借阅或预约</small></h2>' +
     '<table><tr><th>ID</th><th>类型</th><th>名称</th><th>借阅次数</th><th>状态</th><th>操作</th></tr>' + rows + '</table></div>';
+}
+
+/* 后台·数据管理：导出/导入 JSON，用于 VS Code 预览与外部浏览器之间迁移数据 */
+function vAdminData() {
+  return '<div class="card"><h2>数据管理<small>用于在不同浏览器或 VS Code 预览之间迁移数据</small></h2>' +
+    '<div class="btn-row">' +
+    '<button data-action="data-export">导出数据</button>' +
+    '<button data-action="data-import">导入数据</button>' +
+    '</div>' +
+    '<div class="hint" style="margin-top:10px">数据保存在当前页面的 localStorage 中；VS Code 内置预览与外部浏览器互不相通，可通过导出/导入迁移。</div></div>';
 }
 
 /* 后台·添加资源（表单与原一致，管理员密码已在入口验证） */
@@ -1034,6 +1349,8 @@ document.addEventListener('click', e => {
     resQuery = ''; resSort = 'default';
     toast('已退出登录', 'info'); render(); return;
   }
+  if (act === 'data-export') { openDataExport(); return; }
+  if (act === 'data-import') { openDataImport(); return; }
   if (act === 'admin-shelf') {
     const rid = +b.dataset.id, on = b.dataset.on === '1';
     const r = findRes(rid);
@@ -1172,10 +1489,35 @@ $('#confirm-mask').addEventListener('click', e => { if (e.target === e.currentTa
 $('#pwd-cancel').addEventListener('click', hidePwdModal);
 $('#pwd-mask').addEventListener('click', e => { if (e.target === e.currentTarget) hidePwdModal(); });
 
+/* 数据管理弹窗按钮 */
+$('#data-cancel').addEventListener('click', hideDataModal);
+$('#data-mask').addEventListener('click', e => { if (e.target === e.currentTarget) hideDataModal(); });
+$('#data-copy').addEventListener('click', copyDataJson);
+$('#data-download').addEventListener('click', downloadDataJson);
+$('#data-pick').addEventListener('click', () => $('#data-file').click());
+$('#data-do-import').addEventListener('click', importDataFromText);
+$('#data-file').addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    $('#data-text').value = String(reader.result || '');
+    toast('已读取文件，请点击“确认导入”', 'info');
+  };
+  reader.onerror = () => toast('读取文件失败', 'err');
+  reader.readAsText(f);
+  e.target.value = '';
+});
+
 /* ---------------- 启动 ---------------- */
-load();
-syncSystemTimeToDevice();   // 每次打开页面，系统时间同步为设备当前时间
-render();
+window.__appReady = (async function start() {
+  const content = $('#content');
+  if (content) content.innerHTML = '<div class="card"><div class="hint">正在加载数据…</div></div>';
+  await load();
+  if (!usingServer) syncSystemTimeToDevice();   // 独立模式：系统时间同步为设备当前时间
+  render();
+  setupFileSync();                              // file:// 页面连接同步服务器（如已启动）
+})();
 </script>
 </body>
 </html>
