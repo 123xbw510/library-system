@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>图书借阅管理系统（网页版）</title>
+<style>
+:root {
+  --bg: #f4f6fa;
+  --card: #ffffff;
+  --accent: #3b6fe0;
+  --accent-dark: #2f5fd0;
+  --danger: #d64545;
+  --ok: #2e9e5b;
+  --warn: #e08a2e;
+  --text: #2b2f36;
+  --muted: #8a8f99;
+  --line: #e6e8ee;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+}
+header {
+  background: linear-gradient(135deg, #2f5fd0, #4a7fe8);
+  color: #fff;
+  padding: 14px 28px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+header h1 { font-size: 20px; margin: 0; letter-spacing: 1px; }
+header .spacer { flex: 1; }
+.chip {
+  background: rgba(255,255,255,.16);
+  border-radius: 20px;
+  padding: 6px 14px;
+  font-size: 13px;
+}
+.chip.frozen { background: rgba(214,69,69,.85); font-weight: 600; }
+nav {
+  display: flex;
+  gap: 8px;
+  padding: 10px 28px;
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+nav button {
+  border: 1px solid #d9dde8;
+  background: #fff;
+  padding: 8px 18px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--text);
+  transition: all .15s;
+}
+nav button:hover { border-color: var(--accent); color: var(--accent); }
+nav button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+main { max-width: 1100px; margin: 24px auto 60px; padding: 0 24px; }
+.card {
+  background: var(--card);
+  border-radius: 12px;
+  padding: 22px 26px;
+  box-shadow: 0 1px 3px rgba(20,30,60,.07);
+  margin-bottom: 18px;
+}
+.card h2 { margin: 0 0 14px; font-size: 17px; }
+.card h2 small { color: var(--muted); font-weight: normal; font-size: 12px; margin-left: 8px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #eef0f5; vertical-align: middle; }
+th { color: var(--muted); font-weight: 600; background: #fafbfd; white-space: nowrap; }
+tr:last-child td { border-bottom: none; }
+td.empty { color: var(--muted); text-align: center; padding: 26px; }
+.badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.badge.book   { background: #e8f0fe; color: #2f5fd0; }
+.badge.mag    { background: #e9f7ee; color: #2e9e5b; }
+.badge.elec   { background: #f3ecfd; color: #7c4fd0; }
+.badge.stu    { background: #eef3fd; color: #3b6fe0; }
+.badge.teach  { background: #fdf1e3; color: #c96f14; }
+.badge.frozen { background: #fdeaea; color: #d64545; }
+.badge.overdue{ background: #fdf3e3; color: #e08a2e; }
+.badge.normal { background: #e9f7ee; color: #2e9e5b; }
+.badge.locked { background: #fff0ef; color: #c0392b; border: 1px solid #f3cfcb; }
+button {
+  font-family: inherit;
+  cursor: pointer;
+  border: 1px solid #d9dde8;
+  background: #fff;
+  color: var(--text);
+  padding: 9px 18px;
+  border-radius: 8px;
+  font-size: 14px;
+  transition: all .15s;
+}
+button:hover { border-color: var(--accent); color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary:hover { background: var(--accent-dark); color: #fff; }
+button.danger  { background: #fff; border-color: #f0c8c8; color: var(--danger); }
+button.danger:hover { background: var(--danger); border-color: var(--danger); color: #fff; }
+button.small { padding: 4px 12px; font-size: 13px; border-radius: 6px; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.field label { font-size: 13px; color: var(--muted); }
+input, select {
+  font-family: inherit;
+  font-size: 14px;
+  padding: 9px 12px;
+  border: 1px solid #d9dde8;
+  border-radius: 8px;
+  outline: none;
+  width: 100%;
+  max-width: 420px;
+}
+input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(59,111,224,.12); }
+.hint { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.row { display: flex; gap: 14px; flex-wrap: wrap; }
+.row .field { flex: 1; min-width: 200px; }
+.form-box { max-width: 560px; }
+.btn-row { display: flex; gap: 10px; align-items: center; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+@media (max-width: 800px) { .grid2 { grid-template-columns: 1fr; } }
+.stat { font-size: 30px; font-weight: 700; color: var(--accent); }
+.stat small { font-size: 13px; font-weight: normal; color: var(--muted); }
+#toasts {
+  position: fixed; top: 18px; right: 18px; z-index: 999;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.toast {
+  padding: 12px 20px; border-radius: 8px; color: #fff;
+  box-shadow: 0 4px 14px rgba(20,30,60,.25);
+  max-width: 380px;
+  animation: slidein .22s ease-out;
+}
+.toast.ok   { background: var(--ok); }
+.toast.err  { background: var(--danger); }
+.toast.info { background: #5a6270; }
+@keyframes slidein { from { transform: translateX(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+.mask {
+  position: fixed; inset: 0; background: rgba(15,20,35,.45);
+  display: none; align-items: center; justify-content: center; z-index: 998;
+}
+.mask.show { display: flex; }
+.modal {
+  background: #fff; border-radius: 12px; padding: 24px 28px;
+  min-width: 340px; max-width: 90vw;
+}
+.modal h3 { margin: 0 0 10px; font-size: 16px; }
+.modal p { color: var(--muted); margin: 0 0 18px; line-height: 1.6; }
+footer {
+  text-align: center; color: var(--muted); font-size: 12px;
+  padding: 20px; max-width: 1100px; margin: 0 auto;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📚 图书借阅管理系统 · 网页版</h1>
+  <span class="chip">系统时间：<span id="sys-date"></span></span>
+  <span class="spacer"></span>
+  <span id="user-chip"></span>
+  <button id="logout-btn" data-action="logout" style="display:none;background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.35)">退出登录</button>
+</header>
+
+<nav id="nav"></nav>
+
+<main id="content"></main>
+
+<footer>基于 C++ 控制台版《图书馆管理系统（面向对象课程设计）》移植 · 数据保存在浏览器 localStorage · 演示数据：张三/李老师等 5 个账号</footer>
+
+<div id="toasts"></div>
+
+<div class="mask" id="confirm-mask">
+  <div class="modal">
+    <h3 id="confirm-title">确认</h3>
+    <p id="confirm-msg"></p>
+    <div class="btn-row" style="justify-content:flex-end">
+      <button id="confirm-cancel">取消</button>
+      <button class="danger" id="confirm-ok">确认</button>
+    </div>
+  </div>
+</div>
+
+<div class="mask" id="pwd-mask">
+  <div class="modal">
+    <h3>重置密码</h3>
+    <p id="pwd-target"></p>
+    <form data-form="admin-pwd">
+      <input type="hidden" name="uid">
+      <div class="field"><label>新密码</label><input name="pwd" type="password" required placeholder="6位，同时含字母和数字"></div>
+      <div class="btn-row" style="justify-content:flex-end">
+        <button type="button" id="pwd-cancel">取消</button>
+        <button class="primary" type="submit">确认修改</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+ * 图书借阅管理系统 —— 网页版
+ * 逻辑 1:1 移植自 C++ 控制台版（library.cpp / user.cpp / resource.cpp / main.cpp）
+ * 数据保存在 localStorage，首次打开自动填充演示数据（对应 initDemo + users.txt）
+ *
+ * 已与修复后的 C++ 版同步：
+ *   1) 演示数据仅初始化一次；用户/资源/记录/预约完整持久化
+ *   2) 逾期统一使用系统时间；电子资源到期自动归还并释放借阅配额
+ *   3) 罚金按资源费率×身份系数计算（图书0.1/杂志0.5元每天，单本上限20元）
+ *   4) 预约教师优先；有预约时仅队首可借，归还时通知但不提前出队
+ *   5) 管理员后台：查看全部账号、重置用户密码、锁定/解锁借书权限（与 C++ 版同步）
+ *   6) 借书搜索：学生/教师可先搜索资源，再按「自己先前借阅次数」或「总体借阅热度」排序；
+ *      管理员后台可查看每种资源被借阅的总次数，并上架/下架资源（与 C++ 版新增功能同步）
+ * ============================================================ */
+
+const KEY = 'libsys-web-v2';
+const DAY = 86400000;
+const FINE_RATE = { book: 0.1, magazine: 0.5, electronic: 0.0 };
+const FINE_FACTOR = { student: 1.0, teacher: 0.5 };
+const TYPE_NAME = { book: '图书', magazine: '杂志', electronic: '电子资源' };
+
+let db = null;      // { currentTime, users, resources, records, reservations }
+let session = null; // 当前登录用户 ID（刷新后回到未登录，与 C++ 版一致）
+let view = 'resources';
+let adminAuthed = false; // 管理员后台是否已通过密码验证（仅本次页面会话有效，离开后台即失效）
+let resQuery = '';  // 资源列表的搜索关键词
+let resSort = 'default'; // 搜索结果的排序方式：default / mine / hot
+
+/* ---------------- 数据层（对应 Library 类） ---------------- */
+
+function seed() {
+  const t = Date.now();
+  const stu = (id, name, pwd, dept) =>
+    ({ id, name, password: pwd, dept, borrowedCount: 0, maxBorrow: 5, frozen: false, locked: false, unpaidFine: 0, teacher: false });
+  const tea = (id, name, pwd, dept) =>
+    ({ id, name, password: pwd, dept, borrowedCount: 0, maxBorrow: 10, frozen: false, locked: false, unpaidFine: 0, teacher: true });
+  db = {
+    currentTime: t,
+    users: [
+      stu('S001000001', '张三', '123456', '计科1班'),
+      tea('T20260001', '李老师', '123456', '计算机系'),
+      stu('S123456789', '小明', 'abc123', '计科2501'),
+      stu('S111111111', '李四', 'abc123', '计科2502'),
+      tea('T11111111', '王麻子', 'abc123', '计算机'),
+    ],
+    resources: [
+      { id: 1, name: 'C++ Primer', type: 'book', total: 3, available: 3, loanDays: 30, author: 'Stanley Lippman', isbn: '978-0133976892', onShelf: true },
+      { id: 2, name: '计算机学报', type: 'magazine', total: 2, available: 2, loanDays: 14, issue: '2026-01', onShelf: true },
+      { id: 3, name: '在线算法课程', type: 'electronic', total: 999999, available: 999999, loanDays: 7, format: 'PDF', onShelf: true },
+    ],
+    records: [],
+    reservations: [],
+  };
+  persist();
+}
+
+function load() {
+  const s = localStorage.getItem(KEY);
+  if (!s) { seed(); return; }
+  try { db = JSON.parse(s); } catch (e) { seed(); }
+}
+
+function persist() { localStorage.setItem(KEY, JSON.stringify(db)); }
+
+/* ---- 查找 ---- */
+function findUser(id)  { return db.users.find(u => u.id === id) || null; }
+function findRes(id)   { return db.resources.find(r => r.id === id) || null; }
+function findActive(uid, rid) {
+  return db.records.find(r => r.userId === uid && r.resourceId === rid && !r.returned) || null;
+}
+
+/* ---- 搜索、借阅统计与上下架（对应 C++ searchResources / borrowCountOf） ---- */
+
+/* 旧存档没有 onShelf 字段，视为已上架 */
+function isOnShelf(r) { return r.onShelf !== false; }
+
+/* 某资源历史总借阅次数（总体热度，含已归还记录） */
+function borrowCountOf(rid) {
+  return db.records.filter(x => x.resourceId === rid).length;
+}
+
+/* 某用户此前借过某资源的次数（"按我的借阅次数"排序依据） */
+function userBorrowCountOf(uid, rid) {
+  return uid ? db.records.filter(x => x.userId === uid && x.resourceId === rid).length : 0;
+}
+
+/* 关键词匹配：名称/编号/作者/ISBN/期号/格式，英文不区分大小写 */
+function matchResource(r, key) {
+  if (!key) return true;
+  const k = key.toLowerCase();
+  const fields = [String(r.id), r.name];
+  if (r.type === 'book') fields.push(r.author || '', r.isbn || '');
+  else if (r.type === 'magazine') fields.push(r.issue || '');
+  else fields.push(r.format || '');
+  return fields.some(f => String(f).toLowerCase().includes(k));
+}
+
+/* 过滤 + 排序：只显示已上架资源；可先按关键词过滤 */
+function filteredResources() {
+  const u = session ? findUser(session) : null;
+  const list = db.resources.filter(r => isOnShelf(r) && matchResource(r, resQuery.trim()));
+  if (resSort === 'mine' && u) {
+    // 1) 自己先前借过该资源越多越靠前；相同则按总体热度，最后按编号
+    list.sort((a, b) =>
+      userBorrowCountOf(u.id, b.id) - userBorrowCountOf(u.id, a.id) ||
+      borrowCountOf(b.id) - borrowCountOf(a.id) || a.id - b.id);
+  } else if (resSort === 'hot') {
+    // 2) 总体借阅热度：历史借阅次数越多越靠前
+    list.sort((a, b) => borrowCountOf(b.id) - borrowCountOf(a.id) || a.id - b.id);
+  } else {
+    list.sort((a, b) => a.id - b.id);
+  }
+  return list;
+}
+
+/* ---- 时间 ---- */
+function fmtDate(ms) {
+  const d = new Date(ms), p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+
+function overdueDays(br) {
+  if (br.returned || br.type === 'electronic') return 0;
+  const diff = db.currentTime - br.dueTime;
+  return diff <= 0 ? 0 : Math.floor(diff / DAY);
+}
+
+/* 电子资源到期自动归还（对应 autoExpireElec） */
+function autoExpireElec() {
+  let changed = false;
+  for (const br of db.records) {
+    if (!br.returned && br.type === 'electronic' && br.dueTime <= db.currentTime) {
+      br.returned = true; br.returnTime = br.dueTime; br.fine = 0;
+      const u = findUser(br.userId);
+      if (u && u.borrowedCount > 0) u.borrowedCount--;
+      changed = true;
+    }
+  }
+  if (changed) persist();
+}
+
+function advanceDays(days) {
+  if (days < 0) throw new Error('推进天数不能为负');
+  db.currentTime += days * DAY;
+  autoExpireElec();
+  persist();
+}
+
+/* ---- 冻结判断：有未还的逾期记录（对应 hasOverdueRecord，统一用系统时间） ---- */
+function hasOverdueRecord(uid) {
+  return db.records.some(r => r.userId === uid && !r.returned && overdueDays(r) > 0);
+}
+
+/* ---- 业务 ---- */
+function login(id, pwd) {
+  autoExpireElec();
+  const u = findUser(id);
+  if (!u || u.password !== pwd) throw new Error('账号或密码错误');
+  return u;
+}
+
+function register(t, id, name, pwd, dept) {
+  const teacher = (t === 2);
+  let ok;
+  if (teacher) ok = id.length === 9 && id[0] === 'T' && /^\d{8}$/.test(id.slice(1));
+  else ok = id.length === 10 && id[0] === 'S' && /^\d{9}$/.test(id.slice(1));
+  if (!ok) throw new Error('编号格式错误(学生:S+9位数字共10位 / 教师:T+8位数字共9位)');
+  if (pwd.length !== 6) throw new Error('密码必须为6位');
+  if (!/[a-zA-Z]/.test(pwd) || !/\d/.test(pwd)) throw new Error('密码须同时包含字母和数字');
+  if (findUser(id)) throw new Error('该编号已注册');
+  db.users.push({
+    id, name, password: pwd, dept, borrowedCount: 0,
+    maxBorrow: teacher ? 10 : 5, frozen: false, locked: false, unpaidFine: 0, teacher,
+  });
+  persist();
+}
+
+/* ISBN-13 校验：去连字符/空格 → 13位数字 → 前缀978/979 → 校验位 */
+function isValidISBN(isbn) {
+  let d = isbn.replace(/[-\s]/g, '');
+  if (!/^\d{13}$/.test(d)) return false;
+  if (d.slice(0, 3) !== '978' && d.slice(0, 3) !== '979') return false;
+  let sum = 0;
+  for (let i = 0; i < 12; i++) {
+    const v = +d[i];
+    sum += (i % 2 === 0) ? v : v * 3;
+  }
+  return (10 - (sum % 10)) % 10 === +d[12];
+}
+
+/* 添加资源：管理员权限已在后台入口（adminAuthed）统一验证，此处不再重复校验密码 */
+function addResource(type, id, name, extra1, extra2, total) {
+  if (findRes(id)) throw new Error('资源ID已存在');
+  if (!name) throw new Error(type === 1 ? '书名不能为空' : type === 2 ? '杂志名不能为空' : '资源名不能为空');
+  if (type === 1) {                       // 图书
+    if (!isValidISBN(extra1)) throw new Error('ISBN格式或校验位错误(须合法ISBN-13)');
+    if (total <= 0) throw new Error('馆藏数量须大于0');
+    db.resources.push({ id, name, type: 'book', total, available: total, loanDays: 30, author: extra2, isbn: extra1, onShelf: true });
+  } else if (type === 2) {                // 杂志
+    if (!extra1) throw new Error('期号不能为空');
+    if (total <= 0) throw new Error('馆藏数量须大于0');
+    db.resources.push({ id, name, type: 'magazine', total, available: total, loanDays: 14, issue: extra1, onShelf: true });
+  } else {                                // 电子资源
+    if (!extra1) throw new Error('格式不能为空(如PDF/MP4)');
+    db.resources.push({ id, name, type: 'electronic', total: 999999, available: 999999, loanDays: 7, format: extra1, onShelf: true });
+  }
+  persist();
+  return '已添加' + TYPE_NAME[type === 1 ? 'book' : type === 2 ? 'magazine' : 'electronic'] + '《' + name + '》';
+}
+
+function borrow(uid, rid) {
+  autoExpireElec();
+  const u = findUser(uid), r = findRes(rid);
+  if (!u || !r) throw new Error('用户或资源不存在');
+  if (!isOnShelf(r)) throw new Error('该资源已下架，暂停借阅');
+  if (u.frozen || hasOverdueRecord(uid))
+    throw new Error('账号已冻结：存在逾期图书或未缴罚金，请处理后再操作');
+  // 管理员锁定的账号禁止借书（登录与还书不受影响）
+  if (u.locked) throw new Error('借书权限已被管理员锁定，请联系管理员');
+  if (u.borrowedCount >= u.maxBorrow) throw new Error('借阅数量超限');
+  if (findActive(uid, rid)) throw new Error('已借阅该资源');
+  if (r.type !== 'electronic' && r.available <= 0) throw new Error('无库存，请预约');
+  if (r.type !== 'electronic') {
+    const head = frontReservation(rid);
+    if (head && head.userId !== uid) throw new Error('该资源已有预约，请先预约并等待通知');
+    if (head) db.reservations.splice(db.reservations.indexOf(head), 1);
+    r.available--;
+  }
+  const due = db.currentTime + r.loanDays * DAY;
+  db.records.push({
+    userId: uid, resourceId: rid, type: r.type,
+    borrowTime: db.currentTime, dueTime: due, returnTime: 0,
+    returned: false, fine: 0, renewCount: 0,
+  });
+  u.borrowedCount++;
+  persist();
+  return '借阅《' + r.name + '》成功，应还:' + fmtDate(due);
+}
+
+function returnBook(uid, rid) {
+  autoExpireElec();
+  const u = findUser(uid), r = findRes(rid), br = findActive(uid, rid);
+  if (!u || !r || !br) throw new Error('未找到未归还记录');
+  const od = overdueDays(br);
+  let fineVal = od * FINE_RATE[r.type] * FINE_FACTOR[u.teacher ? 'teacher' : 'student'];
+  if (fineVal > 20) fineVal = 20;
+  br.returned = true; br.returnTime = db.currentTime; br.fine = fineVal;
+  if (r.type !== 'electronic') r.available++;
+  u.borrowedCount--;
+  let msg = '归还《' + r.name + '》成功';
+  if (od > 0) {
+    u.unpaidFine += fineVal;
+    if (u.unpaidFine > 0) u.frozen = true;
+    msg += '，逾期' + od + '天，罚金:' + fineVal + '元，账号已冻结';
+  }
+  const head = frontReservation(rid);
+  if (head) msg += '；[通知] 预约者 ' + head.userId + ' 可借阅（预约保留至其借阅）';
+  persist();
+  return msg;
+}
+
+function renew(uid, rid) {
+  autoExpireElec();
+  const u = findUser(uid), r = findRes(rid), br = findActive(uid, rid);
+  if (!u || !r || !br) throw new Error('未找到未归还记录');
+  if (u.frozen || hasOverdueRecord(uid))
+    throw new Error('账号已冻结：存在逾期图书或未缴罚金，请处理后再操作');
+  // 管理员锁定的账号禁止续借
+  if (u.locked) throw new Error('借书权限已被管理员锁定，请联系管理员');
+  if (r.type === 'electronic') throw new Error('电子资源无需续借');
+  if (br.renewCount >= 2) throw new Error('续借次数超限');
+  if (overdueDays(br) > 0) throw new Error('逾期不可续借');
+  if (hasReserve(rid)) throw new Error('该资源已有预约，无法续借');
+  br.dueTime += r.loanDays * DAY;
+  br.renewCount++;
+  persist();
+  return '续借成功，新应还:' + fmtDate(br.dueTime);
+}
+
+function reserve(uid, rid) {
+  autoExpireElec();
+  const u = findUser(uid), r = findRes(rid);
+  if (!u || !r) throw new Error('用户或资源不存在');
+  if (!isOnShelf(r)) throw new Error('该资源已下架，暂停预约');
+  if (u.frozen || hasOverdueRecord(uid))
+    throw new Error('账号已冻结：存在逾期图书或未缴罚金，请处理后再操作');
+  // 管理员锁定的账号禁止预约
+  if (u.locked) throw new Error('借书权限已被管理员锁定，请联系管理员');
+  if (r.type === 'electronic') throw new Error('电子资源不限量，无需预约');
+  if (findActive(uid, rid)) throw new Error('您已借阅该资源，无需预约');
+  if (r.available > 0 && !hasReserve(rid)) throw new Error('还有库存，请直接借');
+  if (db.reservations.some(x => x.userId === uid && x.resourceId === rid))
+    throw new Error('您已预约该资源');
+  db.reservations.push({ userId: uid, resourceId: rid, teacher: u.teacher });
+  persist();
+  return '已加入预约队列';
+}
+
+function hasReserve(rid) { return db.reservations.some(x => x.resourceId === rid); }
+
+/* 队首：教师优先，其次先来先到（对应 ReservationQueue::front） */
+function frontReservation(rid) {
+  return db.reservations.find(x => x.resourceId === rid && x.teacher)
+      || db.reservations.find(x => x.resourceId === rid) || null;
+}
+
+/* 菜单6"在借罚金"：逾期天数 × 资源费率 × 身份系数，单本上限20元（与归还结算一致） */
+function getUserFine(uid) {
+  const u = findUser(uid);
+  if (!u) return 0;
+  let total = 0;
+  for (const br of db.records) {
+    if (br.userId === uid && !br.returned) {
+      const od = overdueDays(br);
+      if (od <= 0) continue;
+      let f = od * FINE_RATE[br.type] * FINE_FACTOR[u.teacher ? 'teacher' : 'student'];
+      if (f > 20) f = 20;
+      total += f;
+    }
+  }
+  return total;
+}
+
+/* 菜单7"缴纳罚金"：结算 unpaidFine（归还时产生的罚金） */
+function payFine(uid) {
+  const u = findUser(uid);
+  if (!u) return;
+  if (u.unpaidFine <= 0)
+    throw new Error('无欠费（注：在借图书逾期罚金需归还图书时结算）');
+  u.unpaidFine = 0;
+  u.frozen = false;
+  persist();
+  return '罚金已缴清，账号已解冻';
+}
+
+/* ---------------- 管理员后台（对应 C++ adminSetPassword / adminSetLocked） ---------------- */
+
+/* 修改任意学生/教师的登录密码：新密码规则与注册一致（6位且同时含字母和数字） */
+function adminSetPassword(uid, newPwd) {
+  const u = findUser(uid);
+  if (!u) throw new Error('用户不存在');
+  if (newPwd.length !== 6) throw new Error('密码必须为6位');
+  if (!/[a-zA-Z]/.test(newPwd) || !/\d/.test(newPwd)) throw new Error('密码须同时包含字母和数字');
+  u.password = newPwd;
+  persist();
+  return '已修改用户 ' + u.name + '（' + uid + '）的密码';
+}
+
+/* 锁定/解锁借书权限：锁定后禁止借阅/续借/预约，登录与归还不受影响；
+   与欠费冻结相互独立（缴纳罚金不会解除管理员锁定，必须管理员手动解锁） */
+function adminSetLocked(uid, locked) {
+  const u = findUser(uid);
+  if (!u) throw new Error('用户不存在');
+  u.locked = locked;
+  persist();
+  return '已' + (locked ? '锁定' : '解锁') + '用户 ' + u.name + '（' + uid + '）的借书权限';
+}
+
+/* 上架/下架：下架后资源列表与搜索结果均不显示，且不能借阅/预约；
+   已借出的副本仍可在“我的借阅”中归还（归还逻辑不检查上下架状态） */
+function adminSetShelf(rid, onShelf) {
+  const r = findRes(rid);
+  if (!r) throw new Error('资源不存在');
+  r.onShelf = onShelf;
+  persist();
+  return '已' + (onShelf ? '上架' : '下架') + '《' + r.name + '》' +
+    (onShelf ? '' : '，用户将无法搜索、借阅或预约');
+}
+
+/* ---------------- UI 层 ---------------- */
+
+const $ = s => document.querySelector(s);
+
+function toast(msg, type) {
+  const el = document.createElement('div');
+  el.className = 'toast ' + (type || 'info');
+  el.textContent = msg;
+  $('#toasts').appendChild(el);
+  setTimeout(() => el.remove(), 3200);
+}
+
+let confirmCb = null;
+function confirmBox(title, msg, cb) {
+  $('#confirm-title').textContent = title;
+  $('#confirm-msg').textContent = msg;
+  confirmCb = cb;
+  $('#confirm-mask').classList.add('show');
+}
+function hideConfirm() { $('#confirm-mask').classList.remove('show'); confirmCb = null; }
+function hidePwdModal() { $('#pwd-mask').classList.remove('show'); }
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function navItems() {
+  if (!session) return [
+    { v: 'resources', t: '浏览资源' },
+    { v: 'login', t: '登录' },
+    { v: 'register', t: '注册' },
+    { v: 'admin', t: '管理员后台' },
+    { v: 'about', t: '系统说明' },
+  ];
+  const u = findUser(session);
+  const items = [
+    { v: 'resources', t: '资源列表' },
+    { v: 'myborrow', t: '我的借阅' },
+    { v: 'fines', t: '罚金' },
+    { v: 'time', t: '时间推进' },
+    { v: 'admin', t: '管理员后台' },
+  ];
+  if (u && u.teacher)
+    items.push({ v: 'overdue', t: '逾期清单' }, { v: 'reservations', t: '预约队列' }, { v: 'users', t: '用户列表' });
+  items.push({ v: 'about', t: '系统说明' });
+  return items;
+}
+
+function renderNav() {
+  $('#nav').innerHTML = navItems().map(i =>
+    '<button data-action="nav" data-v="' + i.v + '"' + (view === i.v ? ' class="active"' : '') + '>' + esc(i.t) + '</button>'
+  ).join('');
+  const u = session ? findUser(session) : null;
+  $('#sys-date').textContent = fmtDate(db.currentTime);
+  if (u) {
+    $('#user-chip').innerHTML =
+      '<span class="chip" style="margin-right:8px">👤 ' + esc(u.name) + '（' + (u.teacher ? '教师' : '学生') + '）' +
+      (u.frozen ? '<span class="badge frozen" style="margin-left:6px">已冻结 欠费' + u.unpaidFine + '元</span>' : '') +
+      (u.locked ? '<span class="badge locked" style="margin-left:6px">权限锁定</span>' : '') + '</span>';
+    $('#logout-btn').style.display = 'inline-block';
+  } else {
+    $('#user-chip').textContent = '';
+    $('#logout-btn').style.display = 'none';
+  }
+}
+
+function renderContent() {
+  const el = $('#content');
+  switch (view) {
+    case 'login':      el.innerHTML = vLogin(); break;
+    case 'register':   el.innerHTML = vRegister(); break;
+    case 'admin':      el.innerHTML = vAdmin(); break;
+    case 'myborrow':   el.innerHTML = vMyBorrow(); break;
+    case 'fines':      el.innerHTML = vFines(); break;
+    case 'time':       el.innerHTML = vTime(); break;
+    case 'overdue':    el.innerHTML = vOverdue(); break;
+    case 'reservations': el.innerHTML = vReservations(); break;
+    case 'users':      el.innerHTML = vUsers(); break;
+    case 'about':      el.innerHTML = vAbout(); break;
+    default:           el.innerHTML = vResources();
+  }
+}
+
+function render() { renderNav(); renderContent(); }
+
+function typeBadge(r) {
+  return '<span class="badge ' + r.type + '">' + TYPE_NAME[r.type] + '</span>';
+}
+
+function resDetail(r) {
+  if (r.type === 'book') return '作者:' + esc(r.author) + '　ISBN:' + esc(r.isbn);
+  if (r.type === 'magazine') return '期号:' + esc(r.issue);
+  return '格式:' + esc(r.format);
+}
+
+/* 资源表格行：登录用户可借阅/预约；游客只浏览 */
+function resRowsHtml(list) {
+  const u = session ? findUser(session) : null;
+  const rows = list.map(r => {
+    let ops = '';
+    if (u) {
+      const head = frontReservation(r.id);
+      const holds = r.type !== 'electronic' && head;
+      const myTurn = holds && head.userId === u.id;
+      const myRes = db.reservations.some(x => x.userId === u.id && x.resourceId === r.id);
+      const canBorrowNow = r.type === 'electronic' || (r.available > 0 && (!holds || myTurn));
+      if (canBorrowNow)
+        ops += ' <button class="small primary" data-action="borrow" data-id="' + r.id + '">借阅</button>';
+      if (r.type !== 'electronic' && !myRes && !canBorrowNow)
+        ops += ' <button class="small" data-action="reserve" data-id="' + r.id + '">预约排队</button>';
+      if (myTurn)
+        ops += ' <span class="badge ' + (r.available > 0 ? 'normal' : 'overdue') + '">' +
+          (r.available > 0 ? '预约可借' : '已预约，等待归还') + '</span>';
+      else if (holds)
+        ops += ' <span class="badge overdue">已预约:' + esc((findUser(head.userId) || {}).name || head.userId) + '</span>';
+      if (myRes && !myTurn)
+        ops += ' <span class="badge stu">排队中</span>';
+    }
+    const mine = u ? userBorrowCountOf(u.id, r.id) : 0;
+    return '<tr><td>#' + r.id + '</td><td>' + typeBadge(r) + '</td><td>《' + esc(r.name) + '》</td><td>' + resDetail(r) + '</td>' +
+      '<td>' + (r.type === 'electronic' ? '不限量' : r.available + '/' + r.total) + '</td>' +
+      '<td>' + r.loanDays + '天</td>' +
+      '<td>' + borrowCountOf(r.id) + ' 次' + (mine ? '<br><span class="hint">我借过 ' + mine + ' 次</span>' : '') + '</td>' +
+      '<td>' + ops + '</td></tr>';
+  }).join('');
+  return rows || '<tr><td colspan="8" class="empty">（没有匹配的资源）</td></tr>';
+}
+
+/* 输入关键词/切换排序时只刷新表格，避免输入框失去焦点 */
+function refreshResTable() {
+  const tb = document.getElementById('res-tbody');
+  if (!tb) return;
+  const list = filteredResources();
+  tb.innerHTML = resRowsHtml(list);
+  const count = document.getElementById('res-count');
+  if (count) {
+    const off = db.resources.filter(r => !isOnShelf(r)).length;
+    count.textContent = '共 ' + list.length + ' 种' + (off ? '（另有 ' + off + ' 种已下架）' : '');
+  }
+}
+
+function vResources() {
+  const u = session ? findUser(session) : null;
+  const list = filteredResources();
+  const offCount = db.resources.filter(r => !isOnShelf(r)).length;
+  let tip = '';
+  if (u) {
+    const active = db.records.filter(r => r.userId === u.id && !r.returned).length;
+    tip = '<div class="hint" style="margin-bottom:10px">已登录：' + esc(u.name) +
+      '，已借 ' + active + '/' + u.maxBorrow + ' 本' +
+      (u.frozen ? '　<span class="badge frozen">账号已冻结，无法借阅/续借/预约</span>' : '') +
+      (u.locked ? '　<span class="badge locked">借书权限已被管理员锁定</span>' : '') + '</div>';
+  } else {
+    tip = '<div class="hint" style="margin-bottom:10px">游客模式：可浏览/搜索资源，请登录后借阅（演示账号见「登录」页）</div>';
+  }
+  const sortOpts = [['default', '默认排序（按编号）']]
+    .concat(u ? [['mine', '按我的借阅次数']] : [])
+    .concat([['hot', '按总体借阅热度']])
+    .map(o => '<option value="' + o[0] + '"' + (resSort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>')
+    .join('');
+  return '<div class="card"><h2>资源列表<small id="res-count">共 ' + list.length + ' 种' +
+    (offCount ? '（另有 ' + offCount + ' 种已下架）' : '') + '</small></h2>' + tip +
+    '<div class="btn-row" style="margin-bottom:14px;flex-wrap:wrap">' +
+    '<input id="res-search" placeholder="搜索名称 / 作者 / ISBN / 编号" value="' + esc(resQuery) + '" style="max-width:320px">' +
+    '<select id="res-sort" style="width:auto">' + sortOpts + '</select>' +
+    '<span class="hint">输入关键词即时过滤；登录后可按个人借阅次数或总体热度排序</span>' +
+    '</div>' +
+    '<table><thead><tr><th>ID</th><th>类型</th><th>名称</th><th>详情</th><th>可借</th><th>借期</th><th>热度</th><th>操作</th></tr></thead>' +
+    '<tbody id="res-tbody">' + resRowsHtml(list) + '</tbody></table></div>';
+}
+
+function vLogin() {
+  const demos = [
+    ['S001000001', '123456', '学生·张三'],
+    ['T20260001', '123456', '教师·李老师'],
+    ['S123456789', 'abc123', '学生·小明'],
+    ['S111111111', 'abc123', '学生·李四'],
+    ['T11111111', 'abc123', '教师·王麻子'],
+  ];
+  const tbody = demos.map(d =>
+    '<tr><td>' + d[0] + '</td><td>' + d[1] + '</td><td>' + d[2] + '</td>' +
+    '<td><button class="small" data-action="fill-login" data-id="' + d[0] + '" data-pwd="' + d[1] + '">填入</button></td></tr>'
+  ).join('');
+  return '<div class="card form-box"><h2>登录</h2>' +
+    '<form data-form="login">' +
+    '<div class="field"><label>账号</label><input name="id" required placeholder="如 S001000001"></div>' +
+    '<div class="field"><label>密码</label><input name="pwd" type="password" required></div>' +
+    '<button class="primary" type="submit">登录</button></form></div>' +
+    '<div class="card"><h2>演示账号<small>点击「填入」快速登录</small></h2>' +
+    '<table><tr><th>账号</th><th>密码</th><th>身份</th><th></th></tr>' + tbody + '</table></div>';
+}
+
+function vRegister() {
+  return '<div class="card form-box"><h2>注册</h2>' +
+    '<form data-form="register">' +
+    '<div class="field"><label>身份</label><select name="t"><option value="1">学生</option><option value="2">教师</option></select></div>' +
+    '<div class="field"><label>编号</label><input name="id" required placeholder="学生:S+9位数字 / 教师:T+8位数字"></div>' +
+    '<div class="field"><label>姓名</label><input name="name" required></div>' +
+    '<div class="field"><label>密码</label><input name="pwd" type="password" required placeholder="6位，同时含字母和数字"></div>' +
+    '<div class="field"><label>院系/班级</label><input name="dept" required></div>' +
+    '<button class="primary" type="submit">注册</button></form></div>';
+}
+
+/* 管理员后台：先验证管理员密码，再进入「用户账号管理 + 借阅统计/上下架 + 添加资源」 */
+function vAdmin() {
+  if (!adminAuthed) {
+    return '<div class="card form-box"><h2>管理员后台<small>管理员密码：admin123</small></h2>' +
+      '<form data-form="admin-auth">' +
+      '<div class="field"><label>管理员密码</label><input name="pwd" type="password" required></div>' +
+      '<button class="primary" type="submit">进入后台</button></form></div>';
+  }
+  return vAdminUsers() + vAdminStats() + vAdminAddRes() +
+    '<div class="card"><div class="btn-row"><button data-action="admin-exit">退出后台</button></div></div>';
+}
+
+/* 后台·用户账号管理：查看所有学生/教师账号，重置密码、锁定/解锁借书权限 */
+function vAdminUsers() {
+  let rows = db.users.map(u => {
+    return '<tr><td><span class="badge ' + (u.teacher ? 'teach' : 'stu') + '">' + (u.teacher ? '教师' : '学生') + '</span></td>' +
+      '<td>' + esc(u.id) + '</td><td>' + esc(u.name) + '</td><td>' + esc(u.dept) + '</td>' +
+      '<td>' + u.borrowedCount + '/' + u.maxBorrow + '</td>' +
+      '<td>' + u.unpaidFine.toFixed(1) + '元</td>' +
+      '<td>' + (u.frozen ? '<span class="badge frozen">冻结</span>' : '<span class="badge normal">正常</span>') +
+      (u.locked ? ' <span class="badge locked">权限锁定</span>' : '') + '</td>' +
+      '<td><button class="small" data-action="admin-pwd" data-id="' + esc(u.id) + '">重置密码</button> ' +
+      '<button class="small ' + (u.locked ? 'primary' : 'danger') + '" data-action="admin-lock" data-id="' + esc(u.id) + '" data-lock="' + (u.locked ? 0 : 1) + '">' +
+      (u.locked ? '解锁' : '锁定借书') + '</button></td></tr>';
+  }).join('');
+  return '<div class="card"><h2>用户账号管理<small>共 ' + db.users.length + ' 个账号；锁定后禁止借阅/续借/预约</small></h2>' +
+    '<table><tr><th>身份</th><th>编号</th><th>姓名</th><th>院系</th><th>已借</th><th>罚金</th><th>状态</th><th>操作</th></tr>' + rows + '</table></div>';
+}
+
+/* 后台·借阅统计与上下架：查看每种资源历史总借阅次数，并上架/下架 */
+function vAdminStats() {
+  const rows = db.resources.map(r => {
+    const on = isOnShelf(r);
+    return '<tr><td>#' + r.id + '</td><td>' + typeBadge(r) + '</td><td>《' + esc(r.name) + '》</td>' +
+      '<td>' + borrowCountOf(r.id) + ' 次</td>' +
+      '<td>' + (on ? '<span class="badge normal">已上架</span>' : '<span class="badge frozen">已下架</span>') + '</td>' +
+      '<td><button class="small ' + (on ? 'danger' : 'primary') + '" data-action="admin-shelf" data-id="' + r.id + '" data-on="' + (on ? 0 : 1) + '">' +
+      (on ? '下架' : '上架') + '</button></td></tr>';
+  }).join('') || '<tr><td colspan="6" class="empty">（暂无资源）</td></tr>';
+  return '<div class="card"><h2>图书借阅统计与上下架<small>借阅次数=历史总借阅热度；下架后用户列表/搜索不可见，且不能借阅或预约</small></h2>' +
+    '<table><tr><th>ID</th><th>类型</th><th>名称</th><th>借阅次数</th><th>状态</th><th>操作</th></tr>' + rows + '</table></div>';
+}
+
+/* 后台·添加资源（表单与原一致，管理员密码已在入口验证） */
+function vAdminAddRes() {
+  return '<div class="card form-box"><h2>添加资源<small>ID 不可与现有资源重复</small></h2>' +
+    '<form data-form="addres">' +
+    '<div class="field"><label>资源类型</label><select name="type" id="res-type">' +
+    '<option value="1">图书</option><option value="2">杂志</option><option value="3">电子资源</option></select></div>' +
+    '<div class="field"><label>资源ID</label><input name="id" type="number" required></div>' +
+    '<div class="field"><label>名称</label><input name="name" required></div>' +
+    '<div id="f-book">' +
+    '<div class="field"><label>作者</label><input name="author"></div>' +
+    '<div class="field"><label>ISBN</label><input name="isbn" placeholder="13位ISBN，可含连字符"></div>' +
+    '<div class="field"><label>馆藏数量</label><input name="total" type="number"></div></div>' +
+    '<div id="f-mag" style="display:none">' +
+    '<div class="field"><label>期号</label><input name="issue" placeholder="如 2026-03"></div>' +
+    '<div class="field"><label>馆藏数量</label><input name="total2" type="number"></div></div>' +
+    '<div id="f-elec" style="display:none">' +
+    '<div class="field"><label>格式</label><input name="format" placeholder="如 PDF / MP4"></div></div>' +
+    '<button class="primary" type="submit">添加</button>' +
+    '<div class="hint" style="margin-top:10px">可添加多个，成功后自动保存</div></form></div>';
+}
+
+function vMyBorrow() {
+  const u = findUser(session);
+  const act = db.records.filter(r => r.userId === u.id && !r.returned);
+  let rows = act.map(br => {
+    const r = findRes(br.resourceId);
+    const od = overdueDays(br);
+    return '<tr><td>#' + br.resourceId + '</td><td>《' + esc(r ? r.name : '已删除') + '》</td><td>' + typeBadge(r || { type: 'book' }) + '</td>' +
+      '<td>' + fmtDate(br.dueTime) + '</td>' +
+      '<td>' + (od > 0 ? '<span class="badge overdue">已逾期' + od + '天</span>' : '<span class="badge normal">正常</span>') + '</td>' +
+      '<td>已续借' + br.renewCount + '次</td>' +
+      '<td><button class="small primary" data-action="return" data-id="' + br.resourceId + '">归还</button>' +
+      (r && r.type !== 'electronic' ? ' <button class="small" data-action="renew" data-id="' + br.resourceId + '">续借</button>' : '') + '</td></tr>';
+  }).join('');
+  if (!rows) rows = '<tr><td colspan="7" class="empty">暂无在借图书</td></tr>';
+  return '<div class="card"><h2>我的借阅<small>已借 ' + act.length + '/' + u.maxBorrow + ' 本</small></h2>' +
+    '<table><tr><th>资源ID</th><th>名称</th><th>类型</th><th>应还时间</th><th>状态</th><th>续借</th><th>操作</th></tr>' + rows + '</table></div>';
+}
+
+function vFines() {
+  const u = findUser(session);
+  const cur = getUserFine(u.id);
+  return '<div class="grid2">' +
+    '<div class="card"><h2>在借罚金<small>逾期天数×资源费率×身份系数（图书0.1/杂志0.5元每天，单本上限20元）</small></h2>' +
+    '<div class="stat">' + cur.toFixed(1) + ' <small>元</small></div>' +
+    '<div class="hint">归还图书时结算，请查看「我的借阅」中的逾期项</div></div>' +
+    '<div class="card"><h2>已欠罚金<small>归还时产生的罚金，缴清前账号冻结</small></h2>' +
+    '<div class="stat">' + u.unpaidFine.toFixed(1) + ' <small>元</small></div>' +
+    '<div class="btn-row" style="margin-top:12px">' +
+    '<button class="primary" data-action="payfine">缴纳罚金</button>' +
+    (u.frozen ? '<span class="badge frozen">账号已冻结</span>' : '<span class="badge normal">账号正常</span>') +
+    '</div></div></div>';
+}
+
+function vTime() {
+  return '<div class="card form-box"><h2>时间推进<small>模拟借期流逝，用于演示逾期/罚款（退出菜单请填0）</small></h2>' +
+    '<div class="hint" style="margin-bottom:14px">当前系统时间：<b>' + fmtDate(db.currentTime) + '</b></div>' +
+    '<form data-form="time" class="btn-row">' +
+    '<input name="days" type="number" placeholder="推进天数" style="max-width:140px" required>' +
+    '<button class="primary" type="submit">推进</button></form></div>';
+}
+
+function vOverdue() {
+  autoExpireElec();
+  let rows = '';
+  for (const br of db.records) {
+    if (br.returned) continue;
+    const d = overdueDays(br);
+    if (d > 0) {
+      const r = findRes(br.resourceId);
+      rows += '<tr><td>' + esc(br.userId) + '</td><td>#' + br.resourceId + '</td><td>《' + esc(r ? r.name : '已删除') + '》</td>' +
+        '<td>' + fmtDate(br.dueTime) + '</td><td><span class="badge overdue">逾期' + d + '天</span></td></tr>';
+    }
+  }
+  if (!rows) rows = '<tr><td colspan="5" class="empty">无逾期</td></tr>';
+  return '<div class="card"><h2>逾期清单</h2>' +
+    '<table><tr><th>用户</th><th>资源ID</th><th>名称</th><th>应还时间</th><th>逾期</th></tr>' + rows + '</table></div>';
+}
+
+function vReservations() {
+  let rows = db.reservations.map(x => {
+    const r = findRes(x.resourceId);
+    return '<tr><td>' + esc(x.userId) + '</td><td>#' + x.resourceId + '</td><td>《' + esc(r ? r.name : '已删除') + '》</td>' +
+      '<td>' + (x.teacher ? '<span class="badge teach">教师优先</span>' : '<span class="badge stu">普通</span>') + '</td></tr>';
+  }).join('');
+  if (!rows) rows = '<tr><td colspan="4" class="empty">无预约</td></tr>';
+  return '<div class="card"><h2>预约队列<small>教师优先；归还时通知队首，预约保留至借阅</small></h2>' +
+    '<table><tr><th>用户</th><th>资源ID</th><th>名称</th><th>优先级</th></tr>' + rows + '</table></div>';
+}
+
+function vAbout() {
+  const modules = [
+    ['main.cpp', '控制台菜单与输入校验'],
+    ['library.h / library.cpp', 'Library 核心：借还、续借、预约、罚金、时间推进、存档'],
+    ['user.h / user.cpp', 'User 抽象基类 + Student / Teacher（借阅上限与费率系数）'],
+    ['resource.h / resource.cpp', 'Resource 抽象基类 + Book / Magazine / Electronic'],
+    ['borrow_record.h', '借阅记录：借出/应还/归还时间、续借次数、罚金'],
+    ['reservation.h / reservation.cpp', '预约队列：教师优先、队首出队'],
+    ['encoding.h', '存档编码兼容：UTF-8 与 GBK 自动识别'],
+    ['index.html', '本网页版（localStorage 持久化）'],
+  ];
+  const rules = [
+    ['借阅数量', '学生 5 本 / 教师 10 本'],
+    ['借期', '图书 30 天 / 杂志 14 天 / 电子资源 7 天（到期自动归还）'],
+    ['罚金', '逾期天数 × 资源费率 × 身份系数；图书 0.1、杂志 0.5 元/天；学生 ×1.0、教师 ×0.5；单本上限 20 元'],
+    ['冻结', '有未还逾期图书或未缴罚金时，禁止借阅/续借/预约'],
+    ['续借', '最多 2 次；逾期或该资源已有预约时不可续借'],
+    ['预约', '无库存时可预约；教师优先；有预约时仅队首可借，归还时通知队首'],
+    ['借书搜索', '可搜索名称/作者/ISBN/期号/格式/编号；结果可选默认、按自己先前借阅次数或按总体借阅热度排序'],
+    ['上下架', '管理员可查看每种资源历史借阅次数并上架/下架；下架后用户列表和搜索不可见，且不能借阅/预约'],
+    ['管理员后台', '管理员密码 admin123；可查看所有账号、重置用户密码、锁定/解锁借书权限、添加资源、借阅统计/上下架'],
+    ['权限锁定', '被锁定的账号不能借阅/续借/预约，登录与归还不受影响；与欠费冻结相互独立'],
+  ];
+  const fixes = [
+    '补齐 loadRecords / loadReservations：借阅、预约、系统时间重启不丢',
+    'loadUsers 恢复冻结状态、欠罚金、借阅数量；initDemo 不再重复添加演示数据',
+    '逾期判断统一使用系统时间，修复推进时间后冻结失效的问题',
+    '电子资源到期自动归还并释放借阅配额',
+    '罚金显示与归还结算统一为“资源费率 × 身份系数”，单本上限 20 元',
+    '预约教师优先且保留至借阅；非队首不可借，避免归还通知被抢占',
+    '资源存档保留作者/ISBN/期号/格式与实时库存；文件读写兼容 UTF-8/GBK',
+    '管理员后台：查看所有账号、重置任意用户密码、锁定/解锁借书权限（与 C++ 版同步）',
+    '新增借书搜索：支持名称/作者/ISBN/编号等关键词，可按个人借阅次数或总体借阅热度排序',
+    '新增借阅统计与上下架：管理员查看每种资源被借次数并控制上架/下架（C++ 版与网页版同步）',
+  ];
+  const modRows = modules.map(m =>
+    '<tr><td><code>' + esc(m[0]) + '</code></td><td>' + m[1] + '</td></tr>').join('');
+  const ruleRows = rules.map(r =>
+    '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>').join('');
+  const fixItems = fixes.map(x => '<li>' + x + '</li>').join('');
+  return '<div class="card"><h2>系统说明<small>根据 C++ 控制台版代码整理</small></h2>' +
+    '<p class="hint" style="line-height:1.8;margin:0">本页为《图书馆借阅管理系统》的网页演示版，业务规则与 C++ 版一致；' +
+    '数据保存在浏览器 localStorage，可在“登录”页使用演示账号体验。</p></div>' +
+    '<div class="grid2">' +
+    '<div class="card"><h2>代码结构</h2>' +
+    '<table><tr><th>文件</th><th>职责</th></tr>' + modRows + '</table></div>' +
+    '<div class="card"><h2>业务规则</h2>' +
+    '<table><tr><th>项目</th><th>规则</th></tr>' + ruleRows + '</table></div>' +
+    '</div>' +
+    '<div class="card"><h2>本次更新清单</h2>' +
+    '<ul style="line-height:1.9;margin:0;padding-left:22px">' + fixItems + '</ul></div>';
+}
+
+function vUsers() {
+  let rows = db.users.map(u => {
+    return '<tr><td><span class="badge ' + (u.teacher ? 'teach' : 'stu') + '">' + (u.teacher ? '教师' : '学生') + '</span></td>' +
+      '<td>' + esc(u.id) + '</td><td>' + esc(u.name) + '</td><td>' + esc(u.dept) + '</td>' +
+      '<td>' + u.borrowedCount + '/' + u.maxBorrow + '</td>' +
+      '<td>' + u.unpaidFine.toFixed(1) + '元</td>' +
+      '<td>' + (u.frozen ? '<span class="badge frozen">冻结</span>' : '<span class="badge normal">正常</span>') +
+      (u.locked ? ' <span class="badge locked">权限锁定</span>' : '') + '</td>' +
+      '<td>' + (u.teacher ? '预约优先' : '') + '</td></tr>';
+  }).join('');
+  return '<div class="card"><h2>用户列表<small>共 ' + db.users.length + ' 人</small></h2>' +
+    '<table><tr><th>身份</th><th>编号</th><th>姓名</th><th>院系</th><th>已借</th><th>罚金</th><th>状态</th><th>备注</th></tr>' + rows + '</table></div>';
+}
+
+/* ---------------- 事件处理 ---------------- */
+
+function doBorrow(rid) {
+  try {
+    toast(borrow(session, rid), 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+  render();
+}
+function doReturn(rid) {
+  try {
+    toast(returnBook(session, rid), 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+  render();
+}
+function doRenew(rid) {
+  try {
+    toast(renew(session, rid), 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+  render();
+}
+function doReserve(rid) {
+  try {
+    toast(reserve(session, rid), 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+  render();
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-action]');
+  if (!b) return;
+  const act = b.dataset.action;
+  if (act === 'nav') {
+    if (view === 'admin' && b.dataset.v !== 'admin') adminAuthed = false; // 离开后台即退出验证（与 C++ 每次进后台要密码一致）
+    view = b.dataset.v; render(); return;
+  }
+  if (act === 'logout') {
+    session = null; view = 'resources'; adminAuthed = false;
+    resQuery = ''; resSort = 'default';
+    toast('已退出登录', 'info'); render(); return;
+  }
+  if (act === 'admin-shelf') {
+    const rid = +b.dataset.id, on = b.dataset.on === '1';
+    const r = findRes(rid);
+    if (!r) { toast('资源不存在', 'err'); return; }
+    confirmBox(on ? '上架资源' : '下架资源',
+      '确认' + (on ? '上架' : '下架') + '《' + r.name + '》？' +
+      (on ? '' : '下架后学生/教师的资源列表和搜索结果中不再显示，也不能借阅或预约。'),
+      () => {
+        try { toast(adminSetShelf(rid, on), 'ok'); } catch (err) { toast(err.message, 'err'); }
+        render();
+      });
+    return;
+  }
+  if (act === 'admin-lock') {
+    const uid = b.dataset.id, lock = b.dataset.lock === '1';
+    const u = findUser(uid);
+    if (!u) { toast('用户不存在', 'err'); return; }
+    confirmBox((lock ? '锁定' : '解锁') + '借书权限',
+      '确认' + (lock ? '锁定' : '解锁') + '用户 ' + u.name + '（' + uid + '）的借书权限？' +
+      (lock ? '锁定后不能借阅/续借/预约，但登录和归还不受影响。' : ''),
+      () => {
+        try { toast(adminSetLocked(uid, lock), 'ok'); } catch (err) { toast(err.message, 'err'); }
+        render();
+      });
+    return;
+  }
+  if (act === 'admin-pwd') {
+    const u = findUser(b.dataset.id);
+    if (!u) { toast('用户不存在', 'err'); return; }
+    const pf = document.querySelector('form[data-form="admin-pwd"]');
+    pf.uid.value = u.id;
+    pf.pwd.value = '';
+    $('#pwd-target').textContent = '用户：' + u.name + '（' + u.id + '）。新密码须为6位且同时包含字母和数字。';
+    $('#pwd-mask').classList.add('show');
+    pf.pwd.focus();
+    return;
+  }
+  if (act === 'admin-exit') {
+    adminAuthed = false; view = 'resources';
+    toast('已退出管理员后台', 'info'); render(); return;
+  }
+  if (act === 'borrow')  { doBorrow(+b.dataset.id); return; }
+  if (act === 'return')  { doReturn(+b.dataset.id); return; }
+  if (act === 'renew')   { doRenew(+b.dataset.id); return; }
+  if (act === 'reserve') { doReserve(+b.dataset.id); return; }
+  if (act === 'fill-login') {
+    const f = document.querySelector('form[data-form="login"]');
+    if (f) { f.id.value = b.dataset.id; f.pwd.value = b.dataset.pwd; }
+    return;
+  }
+  if (act === 'payfine') {
+    const u = findUser(session);
+    if (!u || u.unpaidFine <= 0) { toast('无欠费（注：在借图书逾期罚金需归还图书时结算）', 'info'); return; }
+    confirmBox('缴纳罚金', '应缴:' + u.unpaidFine + '元，确认缴纳？', () => {
+      try { toast(payFine(session), 'ok'); } catch (err) { toast(err.message, 'err'); }
+      render();
+    });
+  }
+});
+
+document.addEventListener('submit', e => {
+  const f = e.target;
+  if (!f.dataset.form) return;
+  e.preventDefault();
+  const fd = new FormData(f);
+  const g = n => (fd.get(n) || '').toString().trim();
+  try {
+    if (f.dataset.form === 'login') {
+      const u = login(g('id'), g('pwd'));
+      session = u.id;
+      view = 'resources';
+      toast('登录成功，欢迎 ' + u.name, 'ok');
+      if (u.frozen) toast('账号已冻结，欠费' + u.unpaidFine + '元', 'err');
+      if (u.locked) toast('借书权限已被管理员锁定', 'err');
+      render();
+    } else if (f.dataset.form === 'register') {
+      register(+g('t'), g('id'), g('name'), g('pwd'), g('dept'));
+      toast('注册成功，请登录', 'ok');
+      view = 'login';
+      render();
+    } else if (f.dataset.form === 'admin-auth') {
+      if (g('pwd') !== 'admin123') throw new Error('管理员密码错误');
+      adminAuthed = true;
+      toast('已进入管理员后台', 'ok');
+      render();
+    } else if (f.dataset.form === 'admin-pwd') {
+      const msg = adminSetPassword(g('uid'), g('pwd'));
+      toast(msg, 'ok');
+      hidePwdModal();
+      render();
+    } else if (f.dataset.form === 'addres') {
+      const t = +g('type');
+      const total = t === 1 ? +g('total') : t === 2 ? +g('total2') : 0;
+      const extra1 = t === 1 ? g('isbn') : t === 2 ? g('issue') : g('format');
+      const msg = addResource(t, +g('id'), g('name'), extra1, g('author'), total);
+      toast(msg, 'ok');
+      f.reset();
+      render();
+    } else if (f.dataset.form === 'time') {
+      const d = +g('days');
+      advanceDays(d);
+      toast('系统时间已推进' + d + '天，当前:' + fmtDate(db.currentTime), 'ok');
+      render();
+    }
+  } catch (err) {
+    toast(err.message, 'err');
+  }
+});
+
+/* 添加资源表单：按类型切换字段（对应 main.cpp 的循环选择） */
+document.addEventListener('change', e => {
+  if (e.target.id === 'res-type') {
+    const t = +e.target.value;
+    $('#f-book').style.display = t === 1 ? '' : 'none';
+    $('#f-mag').style.display = t === 2 ? '' : 'none';
+    $('#f-elec').style.display = t === 3 ? '' : 'none';
+  }
+  if (e.target.id === 'res-sort') {
+    resSort = e.target.value;
+    refreshResTable();
+  }
+});
+
+/* 资源搜索：输入即时过滤（对应 C++ 版 searchResources） */
+document.addEventListener('input', e => {
+  if (e.target.id === 'res-search') {
+    resQuery = e.target.value;
+    refreshResTable();
+  }
+});
+
+/* 确认弹窗按钮 */
+$('#confirm-ok').addEventListener('click', () => { const cb = confirmCb; hideConfirm(); if (cb) cb(); });
+$('#confirm-cancel').addEventListener('click', hideConfirm);
+$('#confirm-mask').addEventListener('click', e => { if (e.target === e.currentTarget) hideConfirm(); });
+$('#pwd-cancel').addEventListener('click', hidePwdModal);
+$('#pwd-mask').addEventListener('click', e => { if (e.target === e.currentTarget) hidePwdModal(); });
+
+/* ---------------- 启动 ---------------- */
+load();
+render();
+</script>
+</body>
+</html>
