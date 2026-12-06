@@ -23,6 +23,7 @@ Visual Studio 2022
 - `*.cpp`：函数实现文件
 - `*.txt`：数据存储文件
 - `Project1.sln`：VS解决方案文件
+- `CMakeLists.txt`：跨平台构建脚本（在 Project1 或 Project1_commented 目录执行 `cmake -S . -B build && cmake --build build`）
 - `Project1_commented/`：带详细中文注释的参考版源码（独立目录，不影响 Project1 编译）
 
 网页开发同步

@@ -6,6 +6,7 @@
 #include <cctype>
 #include <cstdlib>
 #include "library.h"
+#include "encoding.h"
 
 Library lib;
 User* cur = nullptr;
@@ -342,6 +343,7 @@ void menu() {
 
 // ===== 主函数 =====
 int main() {
+    initConsoleEncoding();   // Windows 控制台切换为 UTF-8，保证中文正确显示
     lib.loadUsers();
     lib.loadResources();
     lib.initDemo();
@@ -368,5 +370,6 @@ int main() {
     lib.saveRecords();
     lib.saveReservations();
     std::cout << "  [已保存数据，再见]" << std::endl;
+    restoreConsoleEncoding();   // 恢复控制台原代码页
     return 0;
 }

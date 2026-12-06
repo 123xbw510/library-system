@@ -1,11 +1,10 @@
 {
-    "C_Cpp_Runner.cCompilerPath": "C:/mingw64/mingw64/bin/gcc.exe",
-    "C_Cpp_Runner.cppCompilerPath": "C:/mingw64/mingw64/bin/g++.exe",
-    "C_Cpp_Runner.debuggerPath": "C:/mingw64/mingw64/bin/gdb.exe",
+    "C_Cpp_Runner.cCompilerPath": "gcc",
+    "C_Cpp_Runner.cppCompilerPath": "g++",
+    "C_Cpp_Runner.debuggerPath": "gdb",
     "C_Cpp_Runner.runInTerminal": true,
     "C_Cpp_Runner.compilerArgs": [
-        "-static",
-        "-fexec-charset=GBK"
+        "-std=c++14"
     ],
     "C_Cpp_Runner.linkerArgs": []
 }

@@ -24,6 +24,7 @@
 #include <cctype>
 #include <cstdlib>
 #include "library.h"
+#include "encoding.h"
 
 // 全局唯一的图书馆对象（整个程序共用这一个数据核心）
 Library lib;
@@ -458,6 +459,7 @@ void menu() {
 //   3) 退出前把用户、资源、借阅记录、预约队列全部写回文件。
 // ------------------------------------------------------------------
 int main() {
+    initConsoleEncoding();   // Windows 控制台切换为 UTF-8，保证中文正确显示
     lib.loadUsers();
     lib.loadResources();
     lib.initDemo();
@@ -484,5 +486,6 @@ int main() {
     lib.saveRecords();
     lib.saveReservations();
     std::cout << "  [已保存数据，再见]" << std::endl;
+    restoreConsoleEncoding();   // 恢复控制台原代码页
     return 0;
 }

@@ -37,9 +37,7 @@
   "C_Cpp_Runner.enableWarnings": true,
   "C_Cpp_Runner.warningsAsError": false,
   "C_Cpp_Runner.compilerArgs": [
-    "-finput-charset=UTF-8",
-    "-fexec-charset=GBK",
-    "-static"
+    "-std=c++14"
   ],
   "C_Cpp_Runner.linkerArgs": [],
   "C_Cpp_Runner.includePaths": [],
